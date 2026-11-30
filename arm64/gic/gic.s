@@ -67,3 +67,33 @@ TEXT ·write_icc_eoir0(SB),$0-8
 	ISB	SY
 
 	RET
+
+// func write_icc_igrpen1_el1(val uint64)
+TEXT ·write_icc_igrpen1_el1(SB),$0-8
+	// ARM IHI 0069G
+	// 12.2.16 ICC_IGRPEN1_EL1, Interrupt Controller Interrupt Group 1 Enable register
+	MOVD	val+0(FP), R0
+	MSR	R0, ICC_IGRPEN1_EL1
+	ISB	SY
+
+	RET
+
+// func read_icc_iar1() uint64
+TEXT ·read_icc_iar1(SB),$0-8
+	// ARM IHI 0069G
+	// 12.2.14 ICC_IAR1_EL1, Interrupt Controller Interrupt Acknowledge Register 1
+	ISB	SY
+	MRS	ICC_IAR1_EL1, R0
+	MOVD	R0, ret+0(FP)
+
+	RET
+
+// func write_icc_eoir1(val uint64)
+TEXT ·write_icc_eoir1(SB),$0-8
+	// ARM IHI 0069G
+	// 12.2.10 ICC_EOIR1_EL1, Interrupt Controller End Of Interrupt Register 1
+	MOVD	val+0(FP), R0
+	MSR	R0, ICC_EOIR1_EL1
+	ISB	SY
+
+	RET
