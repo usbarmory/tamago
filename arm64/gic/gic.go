@@ -28,10 +28,13 @@ import (
 // GIC Distributor register map
 // (p519, Table 12-25 Distributor register map, ARM IHI 0069G).
 const (
-	GICD_CTLR       = 0x000
-	CTLR_ARE_NS     = 5
-	CTLR_ARE_S      = 4
-	CTLR_ENABLEGRP0 = 0
+	GICD_CTLR        = 0x000
+	CTLR_RWP         = 31
+	CTLR_ARE_NS      = 5
+	CTLR_ARE_S       = 4
+	CTLR_ARE         = 4 // ARE_S, ARE_NS or ARE, by Security view
+	CTLR_ENABLEGRP0  = 0
+	CTLR_ENABLEGRP1S = 2
 
 	GICD_TYPER    = 0x004
 	TYPER_ITLINES = 0
@@ -90,6 +93,31 @@ func (hw *GIC) Init() {
 		panic("invalid GIC instance")
 	}
 
+	// Changing ARE with a group enabled is UNPREDICTABLE (IHI 0069G
+	// 12.9.4): disable the groups and wait for the write to complete first.
+	for n := CTLR_ENABLEGRP0; n <= CTLR_ENABLEGRP1S; n++ {
+		reg.Clear(hw.GICD+GICD_CTLR, n)
+	}
+
+	if !reg.WaitFor(1*time.Second, hw.GICD+GICD_CTLR, CTLR_RWP, 1, 0) {
+		panic("could not disable GICD groups")
+	}
+
+	// Enable affinity routing, bit 4 is ARE_S, ARE_NS or ARE depending on
+	// the Security view of the access, it is the only one present in all
+	// of them (ARE_NS, bit 5 of the Secure view, is RAO once ARE_S is
+	// set). It is RES0 on GICv2, which would otherwise fault later on the
+	// (unmapped) redistributor.
+	reg.Set(hw.GICD+GICD_CTLR, CTLR_ARE)
+
+	if !reg.Get(hw.GICD+GICD_CTLR, CTLR_ARE) {
+		panic("GICv3 required (QEMU virt: -machine virt,gic-version=3)")
+	}
+
+	if !reg.WaitFor(1*time.Second, hw.GICD+GICD_CTLR, CTLR_RWP, 1, 0) {
+		panic("could not enable GICD affinity routing")
+	}
+
 	// Mark CPU as being online
 	reg.Clear(hw.GICR+GICR_WAKER, WAKER_PROCESSOR_SLEEP)
 
@@ -124,10 +152,6 @@ func (hw *GIC) Init() {
 
 	// Enable Group0 interrupts (Distributor)
 	reg.Set(hw.GICD+GICD_CTLR, CTLR_ENABLEGRP0)
-
-	// Enable affinity routing
-	reg.Set(hw.GICD+GICD_CTLR, CTLR_ARE_NS)
-	reg.Set(hw.GICD+GICD_CTLR, CTLR_ARE_S)
 
 	// Cache core identifier
 	hw.mpidr = read_mpidr_el1()
