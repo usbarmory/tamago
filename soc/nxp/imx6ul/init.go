@@ -76,6 +76,9 @@ func init() {
 	OCOTP.Init()
 	model := Model()
 
+	// AIPS-TZ bridges
+	aips := []uint32{AIPS1_BASE, AIPS2_BASE}
+
 	switch model {
 	case "i.MX6UL":
 		if Native {
@@ -99,6 +102,8 @@ func init() {
 
 		OCOTP.Banks = 16
 	case "i.MX6ULL", "i.MX6ULZ":
+		aips = append(aips, AIPS3_BASE)
+
 		// Data Co-Processor
 		DCP = &dcp.DCP{
 			Base:            DCP_BASE,
@@ -139,6 +144,12 @@ func init() {
 	if !Native || ARM.NonSecure() {
 		return
 	}
+
+	// Open AHB-to-IP bridges to all bus masters, peripheral access control
+	// is delegated to the Central Security Unit (see [CSU]), which applies
+	// TrustZone security levels (CSL) and master security (SA), and to the
+	// MMU for privilege level enforcement.
+	initAIPS(aips)
 
 	// OCOTP_ANA1 Temperature Sensor Calibration Data
 	// p3531, 52.2 Software Usage Guidelines, IMX6ULLRM

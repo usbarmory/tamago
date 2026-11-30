@@ -76,6 +76,13 @@ const (
 
 // Peripheral registers
 const (
+	// AIPS-1 Configuration
+	AIPS1_BASE = 0x0207c000
+	// AIPS-2 configuration
+	AIPS2_BASE = 0x0217c000
+	// AIPS-3 configuration (ULL/ULZ only)
+	AIPS3_BASE = 0x0227c000
+
 	// Bus Encryption Engine (UL only)
 	BEE_BASE = 0x02044000
 
