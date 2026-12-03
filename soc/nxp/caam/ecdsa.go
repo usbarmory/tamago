@@ -30,6 +30,8 @@ const (
 const (
 	// Table 8-101
 	ECDSEL_P256   = 0x02
+	ECDSEL_P384   = 0x03
+	ECDSEL_P521   = 0x04
 	ECDSEL_P256K1 = 0x20
 )
 
@@ -60,6 +62,12 @@ func (pdb *SignPDB) Init(priv *ecdsa.PrivateKey) (err error) {
 	case "P-256":
 		pdb.n = 32
 		pdb.ecdsel = ECDSEL_P256
+	case "P-384":
+		pdb.n = 48
+		pdb.ecdsel = ECDSEL_P384
+	case "P-521":
+		pdb.n = 66
+		pdb.ecdsel = ECDSEL_P521
 	case "P-256k1":
 		pdb.n = 32
 		pdb.ecdsel = ECDSEL_P256K1
@@ -67,11 +75,7 @@ func (pdb *SignPDB) Init(priv *ecdsa.PrivateKey) (err error) {
 		return fmt.Errorf("unsupported curve %s", name)
 	}
 
-	pdb.n = priv.PublicKey.Curve.Params().BitSize / 8
-
-	pdb.s = dma.Alloc(make([]byte, pdb.n), 4)
-	dma.Write(pdb.s, 0, priv.D.Bytes())
-
+	pdb.s = dma.Alloc(priv.D.FillBytes(make([]byte, pdb.n)), 4)
 	pdb.f, _ = dma.Reserve(pdb.n, 4)
 
 	pdb.c, pdb.sig = dma.Reserve(pdb.n*2, 4)
@@ -80,8 +84,17 @@ func (pdb *SignPDB) Init(priv *ecdsa.PrivateKey) (err error) {
 	return
 }
 
+// Hash sets the message hash, shorter hashes are left padded while longer
+// ones are truncated to the group size.
 func (pdb *SignPDB) Hash(hash []byte) {
-	dma.Write(pdb.f, 0, hash[0:pdb.n])
+	if len(hash) >= pdb.n {
+		dma.Write(pdb.f, 0, hash[:pdb.n])
+		return
+	}
+
+	pad := pdb.n - len(hash)
+	dma.Write(pdb.f, 0, make([]byte, pad))
+	dma.Write(pdb.f, pad, hash)
 }
 
 // Bytes converts the PDB to byte array format.
