@@ -104,6 +104,7 @@ The following table summarizes currently supported ARM64 SoCs and boards
 |-------------------|----------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
 | NXP i.MX8M Plus   | [8MPLUSLPD4-EVK](https://www.nxp.com/design/design-center/development-boards-and-designs/8MPLUSLPD4-EVK) | [imx8mp](https://github.com/usbarmory/tamago/tree/master/soc/nxp/imx8mp)         | [imx8mpevk](https://github.com/usbarmory/tamago/tree/master/board/nxp/imx8mpevk)         |
 | Microchip LAN969x | [EVB-LAN9696-24port](https://www.microchip.com/en-us/development-tool/ev23x71a)                          | [lan969x](https://github.com/usbarmory/tamago/tree/master/soc/microchip/lan969x) | [lan9696evb](https://github.com/usbarmory/tamago/tree/master/board/microchip/lan9696evb) |
+| QEMU              | [QEMU virt](https://www.qemu.org/docs/master/system/arm/virt.html)                                       | [GIC](https://github.com/usbarmory/tamago/tree/master/arm64/gic), [pl011](https://github.com/usbarmory/tamago/tree/master/soc/arm/pl011) | [qemu/virt](https://github.com/usbarmory/tamago/tree/master/board/qemu/virt)             |
 
 Supported RISC-V targets
 ========================
@@ -226,6 +227,9 @@ GOOS=tamago GOARM=7 GOARCH=arm ${TAMAGO} build -ldflags "-T 0x80010000 -R 0x1000
 
 # Example for NXP 8MPLUSLPD4-EVK
 GOOS=tamago GOARCH=arm64 ${TAMAGO} build -ldflags "-T 0x40010000 -R 0x1000" main.go
+
+# Example for QEMU ARM64 virt
+GOOS=tamago GOARCH=arm64 ${TAMAGO} build -ldflags "-T 0x40210000 -R 0x1000" main.go
 
 # Example for SiFive FU540
 GOOS=tamago GOARCH=riscv64 ${TAMAGO} build -ldflags "-T 0x80010000 -R 0x1000" main.go

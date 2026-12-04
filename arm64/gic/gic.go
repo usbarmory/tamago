@@ -28,10 +28,14 @@ import (
 // GIC Distributor register map
 // (p519, Table 12-25 Distributor register map, ARM IHI 0069G).
 const (
-	GICD_CTLR       = 0x000
-	CTLR_ARE_NS     = 5
-	CTLR_ARE_S      = 4
-	CTLR_ENABLEGRP0 = 0
+	GICD_CTLR        = 0x000
+	CTLR_RWP         = 31
+	CTLR_ARE_NS      = 5
+	CTLR_ARE_S       = 4
+	CTLR_ARE         = 4 // ARE_S, ARE_NS or ARE, by Security view
+	CTLR_ENABLEGRP0  = 0
+	CTLR_ENABLEGRP1  = 1 // EnableGrp1 (DS=1) or EnableGrp1NS
+	CTLR_ENABLEGRP1S = 2
 
 	GICD_TYPER    = 0x004
 	TYPER_ITLINES = 0
@@ -72,6 +76,14 @@ type GIC struct {
 	// GIC Redistributor base address
 	GICR uint32
 
+	// Group1 assigns interrupts to Group 1 (Non-secure) instead of Group
+	// 0, as required when the GIC is virtualized (e.g. KVM only enables
+	// Group 1). It must be set before Init, which, together with
+	// EnableInterrupt and GetInterrupt, reads it. It assumes a single
+	// security state or Non-secure EL1: with el1secure and DS=0 ICC_IAR1
+	// acknowledges Secure Group 1, so it must not be used there.
+	Group1 bool
+
 	// core identifier
 	mpidr uint64
 }
@@ -83,11 +95,39 @@ func write_icc_pmr_el1(val uint64)
 func read_icc_iar0() uint64
 func read_mpidr_el1() uint64
 func write_icc_eoir0(val uint64)
+func write_icc_igrpen1_el1(val uint64)
+func read_icc_iar1() uint64
+func write_icc_eoir1(val uint64)
 
 // InitGIC initializes an ARM Generic Interrupt Controller (GICv3) instance.
 func (hw *GIC) Init() {
 	if hw.GICD == 0 || hw.GICR == 0 {
 		panic("invalid GIC instance")
+	}
+
+	// Changing ARE with a group enabled is UNPREDICTABLE (IHI 0069G
+	// 12.9.4): disable the groups and wait for the write to complete first.
+	for n := CTLR_ENABLEGRP0; n <= CTLR_ENABLEGRP1S; n++ {
+		reg.Clear(hw.GICD+GICD_CTLR, n)
+	}
+
+	if !reg.WaitFor(1*time.Second, hw.GICD+GICD_CTLR, CTLR_RWP, 1, 0) {
+		panic("could not disable GICD groups")
+	}
+
+	// Enable affinity routing, bit 4 is ARE_S, ARE_NS or ARE depending on
+	// the Security view of the access, it is the only one present in all
+	// of them (ARE_NS, bit 5 of the Secure view, is RAO once ARE_S is
+	// set). It is RES0 on GICv2, which would otherwise fault later on the
+	// (unmapped) redistributor.
+	reg.Set(hw.GICD+GICD_CTLR, CTLR_ARE)
+
+	if !reg.Get(hw.GICD+GICD_CTLR, CTLR_ARE) {
+		panic("GICv3 required (QEMU virt: -machine virt,gic-version=3)")
+	}
+
+	if !reg.WaitFor(1*time.Second, hw.GICD+GICD_CTLR, CTLR_RWP, 1, 0) {
+		panic("could not enable GICD affinity routing")
 	}
 
 	// Mark CPU as being online
@@ -119,15 +159,17 @@ func (hw *GIC) Init() {
 	// Unmask all interrupt priorities
 	write_icc_pmr_el1(0xff)
 
-	// Enable Group0 interrupts (CPU interface)
-	write_icc_igrpen0_el1(1)
+	if hw.Group1 {
+		// Enable Group1 interrupts (CPU interface and Distributor)
+		write_icc_igrpen1_el1(1)
+		reg.Set(hw.GICD+GICD_CTLR, CTLR_ENABLEGRP1)
+	} else {
+		// Enable Group0 interrupts (CPU interface)
+		write_icc_igrpen0_el1(1)
 
-	// Enable Group0 interrupts (Distributor)
-	reg.Set(hw.GICD+GICD_CTLR, CTLR_ENABLEGRP0)
-
-	// Enable affinity routing
-	reg.Set(hw.GICD+GICD_CTLR, CTLR_ARE_NS)
-	reg.Set(hw.GICD+GICD_CTLR, CTLR_ARE_S)
+		// Enable Group0 interrupts (Distributor)
+		reg.Set(hw.GICD+GICD_CTLR, CTLR_ENABLEGRP0)
+	}
 
 	// Cache core identifier
 	hw.mpidr = read_mpidr_el1()
@@ -144,12 +186,12 @@ func (hw *GIC) irq(m int, enable bool) {
 
 	if enable {
 		if m < FirstSPI {
-			reg.Clear(hw.GICR+GICR_IGROUPR+4*n, i)
+			reg.SetTo(hw.GICR+GICR_IGROUPR+4*n, i, hw.Group1)
 		} else {
 			// route to core identified at initialization
 			reg.Write64(uint64(hw.GICD+GICD_IROUTER)+uint64(8*m), hw.mpidr)
-			// assign to Group0
-			reg.Clear(hw.GICD+GICD_IGROUPR+4*n, i)
+			// assign to Group0, or Group1 if configured
+			reg.SetTo(hw.GICD+GICD_IGROUPR+4*n, i, hw.Group1)
 		}
 
 		off += GICD_ISENABLER
@@ -182,10 +224,20 @@ func (hw *GIC) GetInterrupt() (id int) {
 		return
 	}
 
-	m := read_icc_iar0() & 0xffffff
+	var m uint64
 
-	if m < FirstSIN {
-		write_icc_eoir0(m)
+	if hw.Group1 {
+		m = read_icc_iar1() & 0xffffff
+
+		if m < FirstSIN {
+			write_icc_eoir1(m)
+		}
+	} else {
+		m = read_icc_iar0() & 0xffffff
+
+		if m < FirstSIN {
+			write_icc_eoir0(m)
+		}
 	}
 
 	return int(m)
