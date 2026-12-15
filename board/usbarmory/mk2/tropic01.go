@@ -69,7 +69,7 @@ type TROPIC01 struct {
 // Init initializes the SPI interface connected to TROPIC01
 func (t *TROPIC01) Init() (err error) {
 	t.Lock()
-	defer t.Lock()
+	defer t.Unlock()
 
 	switch model() {
 	case DELTA:
