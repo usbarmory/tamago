@@ -44,6 +44,9 @@ type CPU struct {
 	// Timer offset in nanoseconds
 	TimerOffset int64
 
+	// ARMv6 core, no cache level ID registers
+	armv6 bool
+
 	// instruction sets
 	arm     bool
 	thumb   bool

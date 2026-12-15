@@ -15,6 +15,14 @@ TEXT ·read_midr(SB),$0-4
 
 	RET
 
+// func read_ctr() uint32
+TEXT ·read_ctr(SB),$0-4
+	// Cache Type Register (CP15 c0, c0, 1)
+	MRC	15, 0, R0, C0, C0, 1
+	MOVW	R0, ret+0(FP)
+
+	RET
+
 // func read_idpfr0() uint32
 TEXT ·read_idpfr0(SB),$0-4
 	// ARM Architecture Reference Manual ARMv7-A and ARMv7-R edition

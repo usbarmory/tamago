@@ -21,6 +21,12 @@ func cache_disable()
 func cache_flush_data()
 func cache_flush_instruction()
 
+// defined in cache_v6.s
+func cache_invalidate_v6()
+func cache_enable_v6()
+func cache_flush_data_v6()
+func cache_flush_instruction_v6()
+
 // EnableSMP sets the SMP bit in Cortex-A7 Auxiliary Control Register, to
 // enable coherent requests to the processor. This must be ensured before
 // caches and MMU are enabled or any cache and TLB maintenance operations are
@@ -31,23 +37,44 @@ func (cpu *CPU) EnableSMP() {
 	write_actlr(aux)
 }
 
-// EnableCache activates the ARM instruction and data caches.
+// EnableCache activates the ARM instruction and data caches, ARMv6 caches are
+// invalidated first.
 func (cpu *CPU) EnableCache() {
+	if cpu.armv6 {
+		cache_invalidate_v6()
+		cache_enable_v6()
+		return
+	}
+
 	cache_enable()
 }
 
 // DisableCache disables the ARM instruction and data caches.
 func (cpu *CPU) DisableCache() {
+	if cpu.armv6 {
+		cache_flush_data_v6()
+	}
+
 	cache_disable()
 }
 
 // FlushDataCache flushes the ARM data cache.
 func (cpu *CPU) FlushDataCache() {
+	if cpu.armv6 {
+		cache_flush_data_v6()
+		return
+	}
+
 	cache_flush_data()
 }
 
 // FlushInstructionCache flushes the ARM instruction cache.
 func (cpu *CPU) FlushInstructionCache() {
+	if cpu.armv6 {
+		cache_flush_instruction_v6()
+		return
+	}
+
 	cache_flush_instruction()
 }
 
