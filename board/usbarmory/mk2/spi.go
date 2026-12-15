@@ -58,13 +58,13 @@ type TROPIC01 struct {
 	gp  *gpio.Pin
 }
 
-// SE0 security module instance
+// TROPIC01 security module instance
 var SE0 = &TROPIC01{}
 
 // Init initializes the SPI interface connected to TROPIC01
-func (tropic *TROPIC01) Init() (err error) {
-	SE0.Lock()
-	defer SE0.Lock()
+func (t *TROPIC01) Init() (err error) {
+	t.Lock()
+	defer t.Lock()
 
 	ctl := uint32((iomuxc.SW_PAD_CTL_PUS_PULL_UP_100K << iomuxc.SW_PAD_CTL_PUS) |
 		(1 << iomuxc.SW_PAD_CTL_PUE) |
@@ -107,15 +107,15 @@ func (tropic *TROPIC01) Init() (err error) {
 	pad.Select(DAISY_ECSPI_GPIO)
 
 	// Initialize ECSPI module
-	tropic.spi = ECSPI1
-	tropic.spi.Init()
+	t.spi = ECSPI1
+	t.spi.Init()
 
 	// Initialize TROPIC_GP as as GPIO input
-	if tropic.gp, err = imx6ul.GPIO3.Init(24); err != nil {
-		return err
+	if t.gp, err = imx6ul.GPIO3.Init(24); err != nil {
+		return
 	}
 
-	tropic.gp.In()
+	t.gp.In()
 
 	return
 }
