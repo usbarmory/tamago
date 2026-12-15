@@ -34,7 +34,7 @@ const (
 	IOMUXC_SW_PAD_CTL_PAD_LCD_DATA20 = 0x020e03f4
 	IOMUX_ECSPI1_SCLK_SELECT_INPUT   = 0x020e0534
 
-	// ECSPI1_SS0 (LCD_DATA21 / GPIO3_IO26)
+	// TROPIC_CS (LCD_DATA21 / GPIO3_IO26)
 	IOMUXC_SW_MUX_CTL_PAD_LCD_DATA21 = 0x020e016c
 	IOMUXC_SW_PAD_CTL_PAD_LCD_DATA21 = 0x020e03f8
 	IOMUXC_ECSPI1_SS0_B_SELECT_INPUT = 0x020e0540
@@ -89,18 +89,18 @@ func (t *TROPIC01) Init() (err error) {
 		IOMUXC_SW_PAD_CTL_PAD_LCD_DATA19,
 		0, IOMUX_ALT5, ctl)
 
-	// [ALT8] ECSPI1_SCLK
+	// [ALT2] ECSPI1_SCLK
 	pad := configurePad(
 		IOMUXC_SW_MUX_CTL_PAD_LCD_DATA20,
 		IOMUXC_SW_PAD_CTL_PAD_LCD_DATA20,
 		IOMUX_ECSPI1_SCLK_SELECT_INPUT, IOMUX_ALT2, ctl)
 	pad.Select(DAISY_ECSPI_GPIO)
 
-	// [ALT8] ECSPI1_SS0
+	// [ALT2] GPIO3_26
 	pad = configurePad(
 		IOMUXC_SW_MUX_CTL_PAD_LCD_DATA21,
 		IOMUXC_SW_PAD_CTL_PAD_LCD_DATA21,
-		IOMUXC_ECSPI1_SS0_B_SELECT_INPUT, IOMUX_ALT2, ctl)
+		IOMUXC_ECSPI1_SS0_B_SELECT_INPUT, IOMUX_ALT5, ctl)
 	pad.Select(DAISY_ECSPI_GPIO)
 
 	// [ALT2] ECSPI1_MOSI
@@ -121,7 +121,14 @@ func (t *TROPIC01) Init() (err error) {
 	t.spi = ECSPI1
 	t.spi.Init()
 
-	// Initialize TROPIC_GP as as GPIO input
+	// Initialize TROPIC_CS as GPIO output
+	if t.cs, err = imx6ul.GPIO3.Init(26); err != nil {
+		return
+	}
+
+	t.cs.Out()
+
+	// Initialize TROPIC_GP as GPIO input
 	if t.gp, err = imx6ul.GPIO3.Init(24); err != nil {
 		return
 	}
