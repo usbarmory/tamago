@@ -9,6 +9,7 @@
 package mk2
 
 import (
+	"errors"
 	"sync"
 
 	"github.com/usbarmory/tamago/soc/nxp/gpio"
@@ -65,6 +66,12 @@ var SE0 = &TROPIC01{}
 func (t *TROPIC01) Init() (err error) {
 	t.Lock()
 	defer t.Lock()
+
+	switch model() {
+	case DELTA:
+	default:
+		return errors.New("unavailable on this model")
+	}
 
 	ctl := uint32((iomuxc.SW_PAD_CTL_PUS_PULL_UP_100K << iomuxc.SW_PAD_CTL_PUS) |
 		(1 << iomuxc.SW_PAD_CTL_PUE) |
