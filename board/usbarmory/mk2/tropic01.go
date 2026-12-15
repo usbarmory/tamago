@@ -119,7 +119,10 @@ func (t *TROPIC01) Init() (err error) {
 
 	// Initialize ECSPI module
 	t.spi = ECSPI1
-	t.spi.Init()
+
+	if err = t.spi.Init(); err != nil {
+		return
+	}
 
 	// Initialize TROPIC_CS as GPIO output
 	if t.cs, err = imx6ul.GPIO3.Init(26); err != nil {
