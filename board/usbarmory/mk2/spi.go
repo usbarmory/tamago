@@ -51,18 +51,21 @@ const (
 	DAISY_ECSPI_GPIO = 0
 )
 
-type TROPIC struct {
+type TROPIC01 struct {
 	sync.Mutex
 
 	spi *spi.ECSPI
 	gp  *gpio.Pin
 }
 
-// TROPIC01 security module instance (FIXME)
-var TROPIC01 = &TROPIC{}
+// SE0 security module instance
+var SE0 = &TROPIC01{}
 
 // Init initializes the SPI interface connected to TROPIC01
-func (tropic *TROPIC) Init() (err error) {
+func (tropic *TROPIC01) Init() (err error) {
+	SE0.Lock()
+	defer SE0.Lock()
+
 	ctl := uint32((iomuxc.SW_PAD_CTL_PUS_PULL_UP_100K << iomuxc.SW_PAD_CTL_PUS) |
 		(1 << iomuxc.SW_PAD_CTL_PUE) |
 		(1 << iomuxc.SW_PAD_CTL_PKE) |
@@ -70,56 +73,37 @@ func (tropic *TROPIC) Init() (err error) {
 		(iomuxc.SW_PAD_CTL_DSE_2_R0_6 << iomuxc.SW_PAD_CTL_DSE))
 
 	// [ALT5] TROPIC_GP
-	pad := &iomuxc.Pad{
-		Mux: IOMUXC_SW_MUX_CTL_PAD_LCD_DATA19,
-		Pad: IOMUXC_SW_PAD_CTL_PAD_LCD_DATA19,
-	}
-
-	pad.Mode(IOMUX_ALT5)
-	pad.Ctl(ctl)
+	configurePad(
+		IOMUXC_SW_MUX_CTL_PAD_LCD_DATA19,
+		IOMUXC_SW_PAD_CTL_PAD_LCD_DATA19,
+		0, IOMUX_ALT5, ctl)
 
 	// [ALT8] ECSPI1_SCLK
-	pad = &iomuxc.Pad{
-		Mux:   IOMUXC_SW_MUX_CTL_PAD_LCD_DATA20,
-		Pad:   IOMUXC_SW_PAD_CTL_PAD_LCD_DATA20,
-		Daisy: IOMUX_ECSPI1_SCLK_SELECT_INPUT,
-	}
-
-	pad.Mode(IOMUX_ALT2)
-	pad.Ctl(ctl)
+	pad := configurePad(
+		IOMUXC_SW_MUX_CTL_PAD_LCD_DATA20,
+		IOMUXC_SW_PAD_CTL_PAD_LCD_DATA20,
+		IOMUX_ECSPI1_SCLK_SELECT_INPUT, IOMUX_ALT2, ctl)
 	pad.Select(DAISY_ECSPI_GPIO)
 
 	// [ALT8] ECSPI1_SS0
-	pad = &iomuxc.Pad{
-		Mux:   IOMUXC_SW_MUX_CTL_PAD_LCD_DATA21,
-		Pad:   IOMUXC_SW_PAD_CTL_PAD_LCD_DATA21,
-		Daisy: IOMUXC_ECSPI1_SS0_B_SELECT_INPUT,
-	}
-
-	pad.Mode(IOMUX_ALT2)
-	pad.Ctl(ctl)
+	pad = configurePad(
+		IOMUXC_SW_MUX_CTL_PAD_LCD_DATA21,
+		IOMUXC_SW_PAD_CTL_PAD_LCD_DATA21,
+		IOMUXC_ECSPI1_SS0_B_SELECT_INPUT, IOMUX_ALT2, ctl)
 	pad.Select(DAISY_ECSPI_GPIO)
 
 	// [ALT2] ECSPI1_MOSI
-	pad = &iomuxc.Pad{
-		Mux:   IOMUXC_SW_MUX_CTL_PAD_LCD_DATA22,
-		Pad:   IOMUXC_SW_PAD_CTL_PAD_LCD_DATA22,
-		Daisy: IOMUXC_ECSPI1_MOSI_SELECT_INPUT,
-	}
-
-	pad.Mode(IOMUX_ALT2)
-	pad.Ctl(ctl)
+	pad = configurePad(
+		IOMUXC_SW_MUX_CTL_PAD_LCD_DATA22,
+		IOMUXC_SW_PAD_CTL_PAD_LCD_DATA22,
+		IOMUXC_ECSPI1_MOSI_SELECT_INPUT, IOMUX_ALT2, ctl)
 	pad.Select(DAISY_ECSPI_GPIO)
 
 	// [ALT2] ECSPI1_MISO
-	pad = &iomuxc.Pad{
-		Mux:   IOMUXC_SW_MUX_CTL_PAD_LCD_DATA23,
-		Pad:   IOMUXC_SW_PAD_CTL_PAD_LCD_DATA23,
-		Daisy: IOMUXC_ECSPI1_MISO_SELECT_INPUT,
-	}
-
-	pad.Mode(IOMUX_ALT2)
-	pad.Ctl(ctl)
+	pad = configurePad(
+		IOMUXC_SW_MUX_CTL_PAD_LCD_DATA23,
+		IOMUXC_SW_PAD_CTL_PAD_LCD_DATA23,
+		IOMUXC_ECSPI1_MISO_SELECT_INPUT, IOMUX_ALT2, ctl)
 	pad.Select(DAISY_ECSPI_GPIO)
 
 	// Initialize ECSPI module
@@ -128,17 +112,10 @@ func (tropic *TROPIC) Init() (err error) {
 
 	// Initialize TROPIC_GP as as GPIO input
 	if tropic.gp, err = imx6ul.GPIO3.Init(24); err != nil {
-		panic(err)
+		return err
 	}
 
 	tropic.gp.In()
 
 	return
-}
-
-func init() {
-	// On UA-MKII-β and UA-MKII-γ SPI is not connected.
-	if model() == DELTA {
-		TROPIC01.Init()
-	}
 }
