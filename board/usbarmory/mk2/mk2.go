@@ -39,15 +39,20 @@ const (
 var (
 	ECSPI1 = imx6ul.ECSPI1
 
+	// Ethernet interface on UA-MKII-LAN
 	ENET2 = imx6ul.ENET2
 
 	I2C1 = imx6ul.I2C1
 	I2C2 = imx6ul.I2C2
 
+	// Secure element on UA-MKII-δ
+	SE0 = &TROPIC01{}
+
 	UART1 = imx6ul.UART1
 	UART2 = imx6ul.UART2
 
 	USB1 = imx6ul.USB1
+	// USB2 not present on UA-MKII-LAN
 	USB2 = imx6ul.USB2
 
 	USDHC1 = imx6ul.USDHC1

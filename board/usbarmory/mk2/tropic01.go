@@ -9,8 +9,10 @@
 package mk2
 
 import (
+	"crypto/rand"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/usbarmory/tamago/soc/nxp/gpio"
 	"github.com/usbarmory/tamago/soc/nxp/imx6ul"
@@ -52,15 +54,17 @@ const (
 	DAISY_ECSPI_GPIO = 0
 )
 
+// TROPIC01 represents a Tropic Square TROPIC01 secure element instance, it
+// implements [libtropic-go] Transport interface.
+//
+// [libtropic-go]: https://github.com/tropicsquare/libtropic-go
 type TROPIC01 struct {
 	sync.Mutex
 
 	spi *spi.ECSPI
+	cs  *gpio.Pin
 	gp  *gpio.Pin
 }
-
-// TROPIC01 security module instance
-var SE0 = &TROPIC01{}
 
 // Init initializes the SPI interface connected to TROPIC01
 func (t *TROPIC01) Init() (err error) {
@@ -124,5 +128,38 @@ func (t *TROPIC01) Init() (err error) {
 
 	t.gp.In()
 
+	return
+}
+
+func (t *TROPIC01) Deinit() (err error) {
+	t.spi = nil
+	return nil
+}
+
+func (t *TROPIC01) CSNLow() (err error) {
+	t.cs.Low()
+	return nil
+}
+
+func (t *TROPIC01) CSNHigh() (err error) {
+	t.cs.High()
+	return nil
+}
+
+func (t *TROPIC01) Transfer(buf []byte) (err error) {
+	if t.spi == nil {
+		return errors.New("invalid instance")
+	}
+
+	return t.spi.Transfer(buf)
+}
+
+func (t *TROPIC01) Delay(ms uint32) (err error) {
+	time.Sleep(time.Duration(ms) * time.Millisecond)
+	return nil
+}
+
+func (t *TROPIC01) RandomBytes(buf []byte) (err error) {
+	_, err = rand.Read(buf)
 	return
 }
