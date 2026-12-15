@@ -18,6 +18,7 @@ package spi
 import (
 	"encoding/binary"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -58,6 +59,10 @@ const (
 
 // Timeout is the default timeout for SPI operations.
 const Timeout = 100 * time.Millisecond
+
+// The ECSPI features 32-bit wide by 64-entry FIFO for both transmit and
+// receive data.
+const maxTransferSize = 64 * 32 / 8
 
 // ECSPI represents an ECSPI port instance.
 type ECSPI struct {
@@ -157,6 +162,16 @@ func (hw *ECSPI) GetFreq() (freq uint32) {
 // Transfer performs a full-duplex SPI exchange in-place. On return, buf
 // contains the received bytes.
 func (hw *ECSPI) Transfer(buf []byte) (err error) {
+	for b := range slices.Chunk(buf, maxTransferSize) {
+		if err = hw.transfer(b); err != nil {
+			return
+		}
+	}
+
+	return
+}
+
+func (hw *ECSPI) transfer(buf []byte) (err error) {
 	hw.Lock()
 	defer hw.Unlock()
 
@@ -228,7 +243,8 @@ func (hw *ECSPI) Transfer(buf []byte) (err error) {
 		if n := len(b) % 4; n != 0 {
 			r := make([]byte, 4)
 			binary.BigEndian.PutUint32(r, reg.Read(hw.rxdata))
-			copy(b, r)
+
+			copy(b, r[4-n:4])
 			i -= 4 - n
 		} else {
 			binary.BigEndian.PutUint32(b, reg.Read(hw.rxdata))
