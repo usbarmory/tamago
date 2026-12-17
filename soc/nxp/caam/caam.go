@@ -62,8 +62,9 @@ type CAAM struct {
 	// When BEE is not used to encrypt external RAM it is recommended to
 	// use a DMA region within the internal RAM (e.g. On-Chip OCRAM/iRAM).
 	//
-	// The DeriveKey() function uses DeriveKeyMemory only if the default
-	// DMA region start does not overlap with it.
+	// Buffers previously created with DeriveKeyMemory.Reserve() are passed
+	// to the CAAM in place by all functions, any other buffer is copied to
+	// the global DMA region.
 	DeriveKeyMemory *dma.Region
 
 	// Disable Timing Equalization protections (when supported)
@@ -120,4 +121,16 @@ func (hw *CAAM) Init() {
 
 	// enter run mode
 	reg.Clear(hw.rtmctl, RTMCTL_PRGM)
+}
+
+// region returns the DMA region to use for buf, DeriveKeyMemory when buf has
+// been reserved within it otherwise the global DMA region.
+func (hw *CAAM) region(buf []byte) *dma.Region {
+	if r := hw.DeriveKeyMemory; r != nil && len(buf) > 0 {
+		if res, _ := r.Reserved(buf); res {
+			return r
+		}
+	}
+
+	return dma.Default()
 }

@@ -12,8 +12,6 @@ import (
 	"crypto/aes"
 	"crypto/sha256"
 	"errors"
-
-	"github.com/usbarmory/tamago/dma"
 )
 
 // mkv requests the CAAM Master Key Verification Blob, the resulting
@@ -29,21 +27,22 @@ func (hw *CAAM) mkv(buf []byte) (err error) {
 	op.OpType(OPTYPE_PROT_ENC)
 	op.Protocol(PROTID_BLOB, (BLOB_FORMAT_MKV << PROTINFO_BLOB_FORMAT))
 
-	destinationBufferAddress := dma.Alloc(buf, 4)
-	defer dma.Free(destinationBufferAddress)
+	dst := hw.region(buf)
+	destinationBufferAddress := dst.Alloc(buf, 4)
+	defer dst.Free(destinationBufferAddress)
 
-	dst := SeqOutPtr{}
-	dst.SetDefaults()
-	dst.Pointer(destinationBufferAddress, len(buf))
+	out := SeqOutPtr{}
+	out.SetDefaults()
+	out.Pointer(destinationBufferAddress, len(buf))
 
-	jd := dst.Bytes()
+	jd := out.Bytes()
 	jd = append(jd, op.Bytes()...)
 
 	if err = hw.Job(nil, jd); err != nil {
 		return
 	}
 
-	dma.Read(destinationBufferAddress, 0, buf)
+	dst.Read(destinationBufferAddress, 0, buf)
 
 	return
 }
@@ -90,26 +89,23 @@ func (hw *CAAM) DeriveKey(diversifier []byte, key []byte) (err error) {
 
 	mkvBufferAddress, mkv := region.Reserve(sha256.Size, 4)
 	defer region.Release(mkvBufferAddress)
+	defer clear(mkv)
 
 	if err = hw.mkv(mkv); err != nil {
 		return
 	}
 
-	d1BufferAddress := region.Alloc(d1, aes.BlockSize)
-	defer region.Free(d1BufferAddress)
-
 	dkaBufferAddress, dka := region.Reserve(aes.BlockSize, 4)
-	defer region.Free(dkaBufferAddress)
+	defer region.Release(dkaBufferAddress)
+	defer clear(dka)
 
 	if err = hw.cmac(d1, mkv, dka); err != nil {
 		return
 	}
 
-	d2BufferAddress := region.Alloc(d2, aes.BlockSize)
-	defer region.Free(d2BufferAddress)
-
 	dkbBufferAddress, dkb := region.Reserve(aes.BlockSize, 4)
-	defer region.Free(dkbBufferAddress)
+	defer region.Release(dkbBufferAddress)
+	defer clear(dkb)
 
 	if err = hw.cmac(d2, mkv, dkb); err != nil {
 		return

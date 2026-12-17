@@ -11,8 +11,6 @@ package caam
 import (
 	"crypto/aes"
 	"errors"
-
-	"github.com/usbarmory/tamago/dma"
 )
 
 func (hw *CAAM) cipher(buf []byte, key []byte, iv []byte, mode uint32, enc bool) (err error) {
@@ -31,16 +29,18 @@ func (hw *CAAM) cipher(buf []byte, key []byte, iv []byte, mode uint32, enc bool)
 		return errors.New("invalid IV size")
 	}
 
-	keyBufferAddress := dma.Alloc(key, 4)
-	defer dma.Free(keyBufferAddress)
+	keyRegion := hw.region(key)
+	keyBufferAddress := keyRegion.Alloc(key, 4)
+	defer keyRegion.Free(keyBufferAddress)
 
 	loadKey := Key{}
 	loadKey.SetDefaults()
 	loadKey.Class(1)
 	loadKey.Pointer(keyBufferAddress, len(key))
 
-	ivBufferAddress := dma.Alloc(iv, 4)
-	defer dma.Free(ivBufferAddress)
+	ivRegion := hw.region(iv)
+	ivBufferAddress := ivRegion.Alloc(iv, 4)
+	defer ivRegion.Free(ivBufferAddress)
 
 	loadIV := Load{}
 	loadIV.SetDefaults()
@@ -55,8 +55,9 @@ func (hw *CAAM) cipher(buf []byte, key []byte, iv []byte, mode uint32, enc bool)
 	op.State(AS_INITIALIZE | AS_FINALIZE)
 	op.Encrypt(enc)
 
-	sourceBufferAddress := dma.Alloc(buf, 4)
-	defer dma.Free(sourceBufferAddress)
+	bufRegion := hw.region(buf)
+	sourceBufferAddress := bufRegion.Alloc(buf, 4)
+	defer bufRegion.Free(sourceBufferAddress)
 
 	src := FIFOLoad{}
 	src.SetDefaults()
@@ -79,7 +80,7 @@ func (hw *CAAM) cipher(buf []byte, key []byte, iv []byte, mode uint32, enc bool)
 		return
 	}
 
-	dma.Read(sourceBufferAddress, 0, buf)
+	bufRegion.Read(sourceBufferAddress, 0, buf)
 
 	return
 }
@@ -88,10 +89,11 @@ func (hw *CAAM) cipher(buf []byte, key []byte, iv []byte, mode uint32, enc bool)
 // should be the AES key, either 16, 24, or 32 bytes to select AES-128,
 // AES-192, or AES-256.
 //
-// All argument buffers are copied to reserved buffers in the default DMA
-// region, buffers previously created with dma.Reserve() can be used to avoid
-// external RAM exposure, when placed in iRAM, as their pointers are directly
-// passed to the CAAM without access by the Go runtime.
+// All argument buffers are copied to the global DMA region, except buffers
+// previously created with dma.Reserve() or DeriveKeyMemory.Reserve() which
+// are passed in place: placed in iRAM they avoid external RAM exposure, as
+// their pointers are directly passed to the CAAM without access by the Go
+// runtime.
 func (hw *CAAM) Encrypt(buf []byte, key []byte, iv []byte) (err error) {
 	return hw.cipher(buf, key, iv, AAI_AES_CBC, true)
 }
@@ -100,10 +102,11 @@ func (hw *CAAM) Encrypt(buf []byte, key []byte, iv []byte) (err error) {
 // should be the AES key, either 16, 24, or 32 bytes to select AES-128,
 // AES-192, or AES-256.
 //
-// All argument buffers are copied to reserved buffers in the default DMA
-// region, buffers previously created with dma.Reserve() can be used to avoid
-// external RAM exposure, when placed in iRAM, as their pointers are directly
-// passed to the CAAM without access by the Go runtime.
+// All argument buffers are copied to the global DMA region, except buffers
+// previously created with dma.Reserve() or DeriveKeyMemory.Reserve() which
+// are passed in place: placed in iRAM they avoid external RAM exposure, as
+// their pointers are directly passed to the CAAM without access by the Go
+// runtime.
 func (hw *CAAM) Decrypt(buf []byte, key []byte, iv []byte) (err error) {
 	return hw.cipher(buf, key, iv, AAI_AES_CBC, false)
 }

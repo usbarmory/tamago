@@ -11,8 +11,6 @@ package caam
 import (
 	"crypto/aes"
 	"errors"
-
-	"github.com/usbarmory/tamago/dma"
 )
 
 func (hw *CAAM) cmac(msg []byte, key []byte, mac []byte) (err error) {
@@ -27,8 +25,9 @@ func (hw *CAAM) cmac(msg []byte, key []byte, mac []byte) (err error) {
 		return errors.New("invalid mac size")
 	}
 
-	keyBufferAddress := dma.Alloc(key, 4)
-	defer dma.Free(keyBufferAddress)
+	keyRegion := hw.region(key)
+	keyBufferAddress := keyRegion.Alloc(key, 4)
+	defer keyRegion.Free(keyBufferAddress)
 
 	loadKey := Key{}
 	loadKey.SetDefaults()
@@ -41,34 +40,36 @@ func (hw *CAAM) cmac(msg []byte, key []byte, mac []byte) (err error) {
 	op.Algorithm(ALG_AES, AAI_AES_CMAC)
 	op.State(AS_INITIALIZE | AS_FINALIZE)
 
-	sourceBufferAddress := dma.Alloc(msg, 4)
-	defer dma.Free(sourceBufferAddress)
+	src := hw.region(msg)
+	sourceBufferAddress := src.Alloc(msg, 4)
+	defer src.Free(sourceBufferAddress)
 
-	src := FIFOLoad{}
-	src.SetDefaults()
-	src.Class(1)
-	src.DataType(INPUT_DATA_TYPE_MESSAGE_DATA | INPUT_DATA_TYPE_LC1)
-	src.Pointer(sourceBufferAddress, len(msg))
+	in := FIFOLoad{}
+	in.SetDefaults()
+	in.Class(1)
+	in.DataType(INPUT_DATA_TYPE_MESSAGE_DATA | INPUT_DATA_TYPE_LC1)
+	in.Pointer(sourceBufferAddress, len(msg))
 
-	destinationBufferAddress := dma.Alloc(mac, 4)
-	defer dma.Free(destinationBufferAddress)
+	dst := hw.region(mac)
+	destinationBufferAddress := dst.Alloc(mac, 4)
+	defer dst.Free(destinationBufferAddress)
 
-	dst := Store{}
-	dst.SetDefaults()
-	dst.Class(1)
-	dst.Source(CTX)
-	dst.Pointer(destinationBufferAddress, len(mac))
+	out := Store{}
+	out.SetDefaults()
+	out.Class(1)
+	out.Source(CTX)
+	out.Pointer(destinationBufferAddress, len(mac))
 
 	jd := loadKey.Bytes()
 	jd = append(jd, op.Bytes()...)
-	jd = append(jd, src.Bytes()...)
-	jd = append(jd, dst.Bytes()...)
+	jd = append(jd, in.Bytes()...)
+	jd = append(jd, out.Bytes()...)
 
 	if err = hw.Job(nil, jd); err != nil {
 		return
 	}
 
-	dma.Read(destinationBufferAddress, 0, mac)
+	dst.Read(destinationBufferAddress, 0, mac)
 
 	return
 }
