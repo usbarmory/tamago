@@ -48,7 +48,13 @@ func (hw *DCP) DeriveKey(diversifier []byte, iv []byte, index int) (key []byte, 
 	}
 
 	sourceBufferAddress := region.Alloc(key, aes.BlockSize)
-	defer region.Free(sourceBufferAddress)
+	size := len(key)
+
+	defer func() {
+		// clear derived key before releasing the buffer
+		region.Write(sourceBufferAddress, 0, make([]byte, size))
+		region.Free(sourceBufferAddress)
+	}()
 
 	payloadPointer := region.Alloc(iv, 0)
 	defer region.Free(payloadPointer)
@@ -123,6 +129,7 @@ func (hw *DCP) SetKey(index int, key []byte) (err error) {
 	return hw.setKeyData(index, key, 0)
 }
 
+// pad returns a padded copy of buf, which is never modified.
 func pad(buf []byte, extraBlock bool) []byte {
 	padLen := 0
 	r := len(buf) % aes.BlockSize
@@ -133,8 +140,8 @@ func pad(buf []byte, extraBlock bool) []byte {
 		padLen = aes.BlockSize
 	}
 
-	padding := []byte{(byte)(padLen)}
-	padding = bytes.Repeat(padding, padLen)
+	out := make([]byte, len(buf), len(buf)+padLen)
+	copy(out, buf)
 
-	return append(buf, padding...)
+	return append(out, bytes.Repeat([]byte{byte(padLen)}, padLen)...)
 }

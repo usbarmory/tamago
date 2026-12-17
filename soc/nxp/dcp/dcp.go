@@ -130,8 +130,9 @@ type DCP struct {
 	// It is recommended to use a DMA region within the internal RAM (e.g.
 	// i.MX6 On-Chip OCRAM/iRAM) to avoid exposure to external RAM.
 	//
-	// The DeriveKey() function uses DeriveKeyMemory only if the default
-	// DMA region start does not overlap with it.
+	// The DeriveKey() function uses DeriveKeyMemory for all its DMA
+	// buffers, regardless of the global DMA region, and clears them before
+	// releasing them.
 	DeriveKeyMemory *dma.Region
 
 	// command completion signal
