@@ -22,6 +22,12 @@ const (
 	ID_PFR1_GENERIC_TIMER_MASK     = 0xf0000
 )
 
+// ARM Cache Type Register
+const (
+	CTR_FORMAT_SHIFT = 29
+	CTR_FORMAT_ARMV7 = 0b100
+)
+
 // ARM architecture versions
 const (
 	MIDR_ARCH_ARMV4    = 0b0001
@@ -35,6 +41,7 @@ const (
 
 // defined in features.s
 func read_midr() uint32
+func read_ctr() uint32
 func read_idpfr0() uint32
 func read_idpfr1() uint32
 
@@ -50,6 +57,10 @@ func (cpu *CPU) initFeatures() {
 	if (read_midr()>>16)&0xf <= MIDR_ARCH_ARMV5TEJ {
 		return
 	}
+
+	// ARMv6 cores (e.g. ARM1176JZ-S) use the CPUID scheme like ARMv7 but
+	// have a different Cache Type Register format.
+	cpu.armv6 = read_ctr()>>CTR_FORMAT_SHIFT != CTR_FORMAT_ARMV7
 
 	idpfr0 := read_idpfr0()
 	idpfr1 := read_idpfr1()
