@@ -52,6 +52,6 @@ func (cpu *CPU) FlushInstructionCache() {
 }
 
 // FlushTLBs flushes the ARM Translation Lookaside Buffers.
-func (cpu *CPU) FlushTLBs() {
+func (cpu *ARM) FlushTLBs() {
 	flush_tlb()
 }

@@ -18,7 +18,7 @@ func write_nsacr(scr uint32)
 
 // NonSecure returns whether the processor security mode is non-secure (e.g.
 // TrustZone Normal World.
-func (cpu *CPU) NonSecure() bool {
+func (cpu *ARM) NonSecure() bool {
 	if !cpu.security {
 		return false
 	}
@@ -36,13 +36,13 @@ func (cpu *CPU) NonSecure() bool {
 
 // Secure returns whether the processor security mode is secure (e.g. TrustZone
 // Secure World).
-func (cpu *CPU) Secure() bool {
+func (cpu *ARM) Secure() bool {
 	return !cpu.NonSecure()
 }
 
 // NonSecureAccessControl sets the NSACR register value, which defines the
 // Non-Secure access permissions to coprocessors.
-func (cpu *CPU) NonSecureAccessControl(nsacr uint32) {
+func (cpu *ARM) NonSecureAccessControl(nsacr uint32) {
 	if !cpu.security {
 		return
 	}

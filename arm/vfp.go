@@ -16,6 +16,6 @@ const (
 func vfp_enable()
 
 // EnableVFP activates the ARM Vector-Floating-Point co-processor.
-func (cpu *CPU) EnableVFP() {
+func (cpu *ARM) EnableVFP() {
 	vfp_enable()
 }

@@ -40,11 +40,11 @@ func read_idpfr1() uint32
 
 // MIDR returns the Main ID Register (CP15 c0, c0, 0), which identifies the
 // processor implementer, architecture, part number and revision.
-func (cpu *CPU) MIDR() uint32 {
+func (cpu *ARM) MIDR() uint32 {
 	return read_midr()
 }
 
-func (cpu *CPU) initFeatures() {
+func (cpu *ARM) initFeatures() {
 	// Do not set read features on cores with fixed exception vectors (e.g.
 	// ARMv5) which have no CP15 feature ID registers.
 	if (read_midr()>>16)&0xf <= MIDR_ARCH_ARMV5TEJ {
