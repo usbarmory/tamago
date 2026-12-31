@@ -146,7 +146,7 @@ func VectorName(off int) string {
 
 // SetVectorTable updates the CPU exception handling vector table with the
 // addresses of the functions defined in the passed structure.
-func (cpu *CPU) SetVectorTable(t VectorTable) {
+func (cpu *ARM) SetVectorTable(t VectorTable) {
 	vecTable := cpu.vbar + 8*4
 
 	// set handler pointers
@@ -162,7 +162,7 @@ func (cpu *CPU) SetVectorTable(t VectorTable) {
 }
 
 //go:nosplit
-func (cpu *CPU) initVectorTable() {
+func (cpu *ARM) initVectorTable() {
 	// 32-bytes alignment is required
 	cpu.vbar = uint32(goos.RamStart)
 

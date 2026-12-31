@@ -37,13 +37,9 @@ const (
 	SYS_MODE = 0b11111
 )
 
-// CPU instance
-type CPU struct {
-	// Timer multiplier
-	TimerMultiplier float64
-	// Timer offset in nanoseconds
-	TimerOffset int64
-
+// ARM represents the processor support shared by all cores, it is embedded in
+// [CPU] and [CPU6].
+type ARM struct {
 	// instruction sets
 	arm     bool
 	thumb   bool
@@ -64,9 +60,25 @@ type CPU struct {
 
 	// vector base address register
 	vbar uint32
+}
+
+// CPU instance
+type CPU struct {
+	ARM
+
+	// Timer multiplier
+	TimerMultiplier float64
+	// Timer offset in nanoseconds
+	TimerOffset int64
 
 	// see [CPU.Idle] and [CPU.IdleTime]
 	idle uint64
+}
+
+// CPU6 instance for ARMv6 cores (e.g. ARM1176JZ-S), which have no cache level
+// ID registers and maintain caches through CP15 c7 operations.
+type CPU6 struct {
+	ARM
 }
 
 // defined in arm.s
@@ -74,7 +86,7 @@ func read_cpsr() uint32
 func exit(int32)
 
 // DefaultIdleGovernor is the default CPU idle time management function
-func (cpu *CPU) DefaultIdleGovernor(pollUntil int64) {
+func (cpu *ARM) DefaultIdleGovernor(pollUntil int64) {
 	// we have nothing to do forever
 	if pollUntil == math.MaxInt64 {
 		cpu.WaitInterrupt()
@@ -85,7 +97,7 @@ func (cpu *CPU) DefaultIdleGovernor(pollUntil int64) {
 // after the 64 kB memory area at RamStart is reserved for storing the
 // exception vector table, L1/L2 page tables and the exception stack
 // (see https://github.com/usbarmory/tamago/wiki/Internals#memory-layout).
-func (cpu *CPU) Init() {
+func (cpu *ARM) Init() {
 	goos.Exit = exit
 	goos.Idle = cpu.DefaultIdleGovernor
 
@@ -94,7 +106,7 @@ func (cpu *CPU) Init() {
 }
 
 // Mode returns the processor mode.
-func (cpu *CPU) Mode() int {
+func (cpu *ARM) Mode() int {
 	return int(read_cpsr() & 0x1f)
 }
 

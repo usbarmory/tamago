@@ -27,37 +27,37 @@ func wfi()
 
 // EnableInterrupts unmasks IRQ interrupts in the current or saved program
 // status.
-func (cpu *CPU) EnableInterrupts(saved bool) {
+func (cpu *ARM) EnableInterrupts(saved bool) {
 	irq_enable(saved)
 }
 
 // DisableInterrupts masks IRQ interrupts in the current or saved program
 // status.
-func (cpu *CPU) DisableInterrupts(saved bool) {
+func (cpu *ARM) DisableInterrupts(saved bool) {
 	irq_disable(saved)
 }
 
 // EnableFastInterrupts unmasks FIQ interrupts in the current or saved program
 // status.
-func (cpu *CPU) EnableFastInterrupts(saved bool) {
+func (cpu *ARM) EnableFastInterrupts(saved bool) {
 	fiq_enable(saved)
 }
 
 // DisableFastInterrupts masks FIQ interrupts in the current or saved program
 // status.
-func (cpu *CPU) DisableFastInterrupts(saved bool) {
+func (cpu *ARM) DisableFastInterrupts(saved bool) {
 	fiq_disable(saved)
 }
 
 // WaitInterrupt suspends execution until an interrupt is received.
-func (cpu *CPU) WaitInterrupt() {
+func (cpu *ARM) WaitInterrupt() {
 	wfi()
 }
 
 // ServiceInterrupts puts the calling goroutine in wait state, its execution is
 // resumed when an IRQ exception is received, an argument function can be set
 // to service signaled interrupts (see gic package).
-func (cpu *CPU) ServiceInterrupts(isr func()) {
+func (cpu *ARM) ServiceInterrupts(isr func()) {
 	if isr == nil {
 		isr = func() { return }
 	}

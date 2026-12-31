@@ -58,7 +58,7 @@ func set_ttbr0(addr uint32)
 
 // First level address translation
 // 9.4, ARM® Cortex™ -A Series Programmer’s Guide
-func (cpu *CPU) initL1Table(entry int, ttbr uint32, section uint32) {
+func (cpu *ARM) initL1Table(entry int, ttbr uint32, section uint32) {
 	n := 20 // 1MB
 
 	ramStart, ramEnd := runtime.MemRegion()
@@ -90,7 +90,7 @@ func (cpu *CPU) initL1Table(entry int, ttbr uint32, section uint32) {
 
 // Level 2 translation tables
 // 9.5, ARM® Cortex™ -A Series Programmer’s Guide
-func (cpu *CPU) initL2Table(entry int, base uint32, section uint32) {
+func (cpu *ARM) initL2Table(entry int, base uint32, section uint32) {
 	n := 12 // 4KB
 
 	ramStart, ramEnd := runtime.MemRegion()
@@ -123,7 +123,7 @@ func (cpu *CPU) initL2Table(entry int, base uint32, section uint32) {
 //
 // All available memory is marked as non-executable except for the range
 // returned by runtime.TextRegion().
-func (cpu *CPU) InitMMU() {
+func (cpu *ARM) InitMMU() {
 	l1pageTableStart := cpu.vbar + l1pageTableOffset
 	l2pageTableStart := cpu.vbar + l2pageTableOffset
 
@@ -142,12 +142,7 @@ func (cpu *CPU) InitMMU() {
 	set_ttbr0(l1pageTableStart)
 }
 
-// ConfigureMMU (re)configures the first-level translation tables for the
-// provided memory range with the argument attribute flags. An alias argument
-// greater than zero specifies the physical address corresponding to the start
-// argument in case virtual memory is required, otherwise a flat 1:1 mapping is
-// set.
-func (cpu *CPU) ConfigureMMU(start, end, alias, flags uint32) {
+func (cpu *ARM) configureMMU(start, end, alias, flags uint32) {
 	l1pageTableStart := cpu.vbar + l1pageTableOffset
 
 	start = start >> 20
@@ -171,12 +166,9 @@ func (cpu *CPU) ConfigureMMU(start, end, alias, flags uint32) {
 
 		reg.Write(page, pa|flags)
 	}
-
-	cpu.FlushDataCache()
-	cpu.FlushTLBs()
 }
 
-func (cpu *CPU) updateMMU(start uint32, end uint32, pos int, mask int, val uint32) {
+func (cpu *ARM) updateMMU(start uint32, end uint32, pos int, mask int, val uint32) {
 	l1pageTableStart := cpu.vbar + l1pageTableOffset
 
 	start = start >> 20
@@ -190,7 +182,26 @@ func (cpu *CPU) updateMMU(start uint32, end uint32, pos int, mask int, val uint3
 		page := l1pageTableStart + 4*i
 		reg.SetN(page, pos, mask, val)
 	}
+}
 
+func (cpu *ARM) setAccessPermissions(start, end, ap, domain uint32) {
+	cpu.updateMMU(start, end, 5, 0b1101111, (ap<<5)|(domain&0xf))
+}
+
+func (cpu *ARM) setAttributes(start, end, flags uint32) {
+	mask := TTE_NS | TTE_SUPERSECTION | TTE_EXECUTE_NEVER | TTE_CACHEABLE |
+		TTE_BUFFERABLE | TTE_SECTION | TTE_PAGE_TABLE
+
+	cpu.updateMMU(start, end, 0, int(mask), flags)
+}
+
+// ConfigureMMU (re)configures the first-level translation tables for the
+// provided memory range with the argument attribute flags. An alias argument
+// greater than zero specifies the physical address corresponding to the start
+// argument in case virtual memory is required, otherwise a flat 1:1 mapping is
+// set.
+func (cpu *CPU) ConfigureMMU(start, end, alias, flags uint32) {
+	cpu.configureMMU(start, end, alias, flags)
 	cpu.FlushDataCache()
 	cpu.FlushTLBs()
 }
@@ -198,16 +209,17 @@ func (cpu *CPU) updateMMU(start uint32, end uint32, pos int, mask int, val uint3
 // SetAccessPermissions (re)configures the first-level translation tables for
 // the provided memory range with the argument domain and access permissions.
 func (cpu *CPU) SetAccessPermissions(start, end, ap, domain uint32) {
-	cpu.updateMMU(start, end, 5, 0b1101111, (ap<<5)|(domain&0xf))
+	cpu.setAccessPermissions(start, end, ap, domain)
+	cpu.FlushDataCache()
+	cpu.FlushTLBs()
 }
 
 // SetAttributes (re)configures the first-level translation tables for the
 // provided memory range with the argument attribute flags.
 func (cpu *CPU) SetAttributes(start, end, flags uint32) {
-	mask := TTE_NS | TTE_SUPERSECTION | TTE_EXECUTE_NEVER | TTE_CACHEABLE |
-		TTE_BUFFERABLE | TTE_SECTION | TTE_PAGE_TABLE
-
-	cpu.updateMMU(start, end, 0, int(mask), flags)
+	cpu.setAttributes(start, end, flags)
+	cpu.FlushDataCache()
+	cpu.FlushTLBs()
 }
 
 // SetAttribute (re)configures the bits selected by mask to the corresponding
@@ -215,4 +227,6 @@ func (cpu *CPU) SetAttributes(start, end, flags uint32) {
 // range.
 func (cpu *CPU) SetAttribute(start, end, mask, val uint32) {
 	cpu.updateMMU(start, end, 0, int(mask), val)
+	cpu.FlushDataCache()
+	cpu.FlushTLBs()
 }
