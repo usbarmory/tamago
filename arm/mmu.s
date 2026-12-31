@@ -40,10 +40,19 @@ TEXT ·set_ttbr0(SB),NOSPLIT,$0-4
 	MOVW	$1, R0
 	MCR	15, 0, R0, C3, C0, 0
 
-	// enable MMU
+	// the TLB state is unknown out of reset
+	CALL	·flush_tlb(SB)
+
+	// enable MMU, with the ARMv7 translation table format (SCTLR.XP, always
+	// set on ARMv7)
 	MRC	15, 0, R0, C1, C0, 0
+	ORR	$1<<23, R0
 	ORR	$1, R0
 	MCR	15, 0, R0, C1, C0, 0
+
+	// instruction Synchronization Barrier
+	MOVW	$0, R0
+	MCR	15, 0, R0, C7, C5, 4
 
 	CALL	·flush_tlb(SB)
 
