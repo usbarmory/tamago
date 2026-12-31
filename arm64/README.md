@@ -42,7 +42,8 @@ Supported hardware
 | CPU                     | Related platform packages                                                                          | Core drivers                                                     |
 |-------------------------|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------|
 | ARM Cortex-A53 (ARMv8A) | [nxp/imx8mpevk](https://github.com/usbarmory/tamago/tree/master/board/nxp/imx8mpevk)               | [GIC](https://github.com/usbarmory/tamago/tree/master/arm64/gic) |
-| ARM Cortex-A53 (ARMv8A) | [microchip/lan9696evb](https://github.com/usbarmory/tamago/tree/master/board/microchip/lan9696evb) | [GIC](https://github.com/usbarmory/tamago/tree/master/arm64/gic) |
+| ARM Cortex-A53 (ARMv8A) | [microchip/lan9696evb](https://github.com/usbarmory/tamago/tree/master/board/microchip/lan9696evb) | [GIC](https://github.com/usbarmory/tamago/tree/master/arm/gic) |
+| ARM64 (QEMU)            | [qemu/virt](https://github.com/usbarmory/tamago/tree/master/board/qemu/virt)                       | [GIC](https://github.com/usbarmory/tamago/tree/master/arm64/gic), [pl011](https://github.com/usbarmory/tamago/tree/master/soc/arm/pl011) |
 
 Build tags
 ==========

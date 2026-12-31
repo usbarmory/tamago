@@ -32,6 +32,8 @@ type CPU struct {
 	// see [CPU.Idle] and [CPU.IdleTime]
 	idle uint64
 
+	features Features
+
 	mmu *mmu
 }
 
@@ -52,6 +54,8 @@ func (cpu *CPU) DefaultIdleGovernor(pollUntil int64) {
 func (cpu *CPU) Init() {
 	// MMU initialization already performed at runtime/goos.Hwinit0
 	cpu.mmu = &m
+
+	cpu.initFeatures()
 
 	goos.Exit = exit
 	goos.Idle = cpu.DefaultIdleGovernor

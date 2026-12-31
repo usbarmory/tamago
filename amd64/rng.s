@@ -6,8 +6,8 @@
 // Use of this source code is governed by the license
 // that can be found in the LICENSE file.
 
-// func rdrand() (val uint64, ok bool)
-TEXT ·rdrand(SB),$0-9
+// func rdrandInsn() (val uint64, ok bool)
+TEXT ·rdrandInsn(SB),$0-9
 	RDRANDQ	AX
 	SETCS	BX
 

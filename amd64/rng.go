@@ -19,7 +19,10 @@ import (
 const rdrandRetries = 10
 
 // defined in rng.s
-func rdrand() (val uint64, ok bool)
+func rdrandInsn() (val uint64, ok bool)
+
+// rdrand is a variable to allow tests to simulate RDRAND failures.
+var rdrand = rdrandInsn
 
 func rdrandWord() uint64 {
 	for i := 0; i < rdrandRetries; i++ {
