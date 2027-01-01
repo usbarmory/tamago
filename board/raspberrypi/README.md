@@ -119,7 +119,7 @@ previous step, but with the addition of the following flags/variables:
 
 ```sh
 GOOS=tamago GOOSPKG=github.com/usbarmory/tamago GOARM=5 GOARCH=arm \
-	${TAMAGO} build -ldflags "-T 0x00010000 -R 0x1000" main.go
+	${TAMAGO} build -ldflags "-T 0x00110000 -R 0x1000" main.go
 ```
 
 GOARM & Examples
@@ -191,8 +191,8 @@ $(CROSS_COMPILE)objcopy --remove-section=.debug* --remove-section=.note* \
 ${CROSS_COMPILE}gcc -D ENTRY_POINT=`${CROSS_COMPILE}readelf -e main | grep Entry | sed 's/.*\(0x[a-zA-Z0-9]*\).*/\1/'` -c boot.S -o boot.o
 ${CROSS_COMPILE}objcopy boot.o -O binary stub.o
 # Truncate pads the stub out to correctly align the binary
-# 32768 = 0x10000 (TEXT_START) - 0x8000 (Default kernel load address)
-truncate -s 32768 stub.o
+# 1081344 = 0x110000 (TEXT_START) - 0x8000 (Default kernel load address)
+truncate -s 1081344 stub.o
 cat stub.o main.o > main.bin
 ```
 
