@@ -27,8 +27,10 @@ const refFreq int64 = 1e9
 const DRAM_FLAG_NOCACHE = 0xC0000000
 
 // peripheralBase represents the (remapped) peripheral base address, it varies
-// by model and it is therefore initialized (see Init) by individual board
-// packages.
+// by model and it is therefore linked by individual board packages, as it is
+// required before Init() (e.g. initRNG).
+//
+//go:linkname peripheralBase
 var peripheralBase uint32
 
 // ARM processor instance

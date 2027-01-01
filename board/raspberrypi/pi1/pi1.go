@@ -21,7 +21,8 @@ import (
 	"github.com/usbarmory/tamago/soc/bcm2835"
 )
 
-const peripheralBase = 0x20000000
+//go:linkname peripheralBase github.com/usbarmory/tamago/soc/bcm2835.peripheralBase
+var peripheralBase uint32 = 0x20000000
 
 type board struct{}
 
