@@ -9,6 +9,7 @@
 package arm
 
 import (
+	"runtime"
 	"runtime/goos"
 	"unsafe"
 
@@ -42,6 +43,7 @@ const (
 )
 
 // defined in exception.s or exception_v5.s (see build constraints)
+func read_spsr() uint32
 func set_exc_stack(addr uint32)
 func set_vbar(addr uint32)
 func set_mvbar(addr uint32)
@@ -58,7 +60,45 @@ var (
 	offset     int
 	eip        uintptr
 	isThrowing bool
+
+	// interrupted goroutine
+	excG uint32
+	// resume the interrupted goroutine in exceptionPanic
+	inject bool
+	// link register for exceptionPanic, unchanged if zero
+	injectLR uintptr
 )
+
+const (
+	// Program Status Register
+	psrThumb    = 1 << 5
+	psrModeMask = 0x1f
+
+	// str lr, [sp, #-n]!
+	pushLR     = 0xe52de000
+	pushLRMask = 0xfffff000
+
+	// number of instructions searched for pushLR
+	prologueLen = 8
+)
+
+// linkSaved returns whether the function executing pc already saved its link
+// register on the stack.
+func linkSaved(pc uintptr) bool {
+	fn := runtime.FuncForPC(pc)
+
+	if fn == nil {
+		return false
+	}
+
+	for p := fn.Entry(); p < pc && p < fn.Entry()+4*prologueLen; p += 4 {
+		if reg.Read(uint32(p))&pushLRMask == pushLR {
+			return true
+		}
+	}
+
+	return false
+}
 
 // ExceptionHandler represents an exception vector entry point, reached through
 // a jump table entry which loads its address in the program counter (see
@@ -84,18 +124,57 @@ type VectorTable struct {
 	FIQ           ExceptionHandler
 }
 
-// DefaultExceptionHandler handles an exception by printing its vector and
-// processor mode before panicking.
+// DefaultExceptionHandler handles an exception by panicking on the
+// interrupted goroutine with an [ExceptionError], which can be recovered.
+//
+// Exceptions taken outside of a goroutine are printed before halting.
 func DefaultExceptionHandler() {
 	if isThrowing {
 		goos.Exit(1)
 	}
 
+	if spsr := read_spsr(); spsr&psrModeMask == SYS_MODE && spsr&psrThumb == 0 && excG != 0 {
+		// without a frame of its own (e.g. leaf function) the
+		// traceback starts at the caller of the faulting function
+		injectLR = 0
+
+		if linkSaved(eip) {
+			injectLR = eip
+		}
+
+		inject = true
+		return
+	}
+
 	isThrowing = true
 
-	print("exception: vector ", offset, " mode ", int(read_cpsr()&0x1f), "\n")
-	exception.Throw(eip)
+	print("exception: vector ", offset, " mode ", int(read_cpsr()&psrModeMask), "\n")
+	exception.Print(eip)
+	goos.Exit(1)
 }
+
+// exceptionPanic runs on the interrupted goroutine, see resumeException.
+//
+//go:noinline
+func exceptionPanic() {
+	panic(ExceptionError{Vector: offset, PC: eip})
+}
+
+// ExceptionError is the [runtime.Error] raised by [DefaultExceptionHandler].
+type ExceptionError struct {
+	// Vector is the exception vector offset
+	Vector int
+	// PC is the address of the faulting instruction
+	PC uintptr
+}
+
+// Error implements the error interface.
+func (e ExceptionError) Error() string {
+	return "unhandled exception: " + VectorName(e.Vector)
+}
+
+// RuntimeError implements [runtime.Error].
+func (ExceptionError) RuntimeError() {}
 
 // SystemExceptionHandler allows to override the default exception handler
 // executed at any exception by the table returned by SystemVectorTable(),
